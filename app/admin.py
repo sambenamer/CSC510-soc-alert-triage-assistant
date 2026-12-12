@@ -1,89 +1,48 @@
-#!/usr/bin/env python3
+import getpass  # hides password characters in the terminal as the admin types
+import sys      # provides process exit codes (0 for success, 1 for error)
+import bcrypt   # hashes the admin password with a random salt before database storage
+from .database import init_schema, q  # database table initializer and SQL helper
 
-#import getpass so the admin password can be typed in the terminal without echo
-import getpass
-#import sys to exit the script with clear status codes 
-import sys
-#import bcrypt to securely salt and hash the administrator's password before database storage.
-import bcrypt
-#import our database connection and schema initialization
-from app.database import get_db, init_db
 
-#define the main CLI bootstrap routine for administrator provisioning.
-def main() -> None:
+def hash_password(pw: str) -> str:
+    """Hash a plaintext password using bcrypt with a newly generated salt."""
+    # encode string to UTF-8 bytes, hash with bcrypt salt, and decode back to UTF-8 string for SQL storage
+    return bcrypt.hashpw(pw.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
-    #ensure the database file and tables exist before running any sql queries.
-    init_db()
 
-    #open a connection to the SQLite database.
-    conn = get_db()
+def create_admin() -> int:
+    """Interactively create the single initial admin user if none exists yet."""
+    init_schema()  # ensure database tables exist before querying
 
-    #query the database to check if any account with role='admin' already exists.
-    existing_admin = conn.execute(
-        "SELECT id, username FROM users WHERE role = 'admin' LIMIT 1;"
-    ).fetchone()
+    # check whether any user with role='admin' already exists in the database
+    if q("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1", one=True):
+        print("Admin account already exists. Exiting.")  # Inform operator
+        return 0  # exit cleanly without modifying anything
 
-    #if an administrator account already exists, refuse to create another and exit cleanly.
-    if existing_admin:
-        #inform the operator which admin username is already registered.
-        print(f"Admin account already exists ('{existing_admin['username']}'). Exiting.")
-        #close the database connection before exiting.
-        conn.close()
-        #exit with status 0 because this is an expected idempotent check.
-        sys.exit(0)
-
-        #prompt the operator to enter the desired administrator username and strip outer whitespace.
+    # prompt operator for the admin username and strip accidental leading/trailing spaces
     username = input("Enter admin username: ").strip()
-    #reject empty usernames immediately.
-    if not username:
-        #print an error message explaining why setup cannot continue.
-        print("Error: Username cannot be empty.")
-        #close the database connection.
-        conn.close()
-        #exit with non-zero error code 1.
-        sys.exit(1)
+    # prompt securely for the password without echoing keystrokes to the screen
+    pw = getpass.getpass("Enter admin password (min 10 chars): ")
 
-    #prompt securely for the administrator password without showing keystrokes.
-    password = getpass.getpass("Enter admin password: ")
-    #prompt a second time to confirm the password was typed accurately.
-    confirm = getpass.getpass("Confirm admin password: ")
+    # enforce basic minimum length rules for username and password
+    if len(username) < 3 or len(pw) < 10:
+        print("Error: Username must be at least 3 characters and password at least 10 characters.")
+        return 1  # Exit with failure code
 
-    #verify that the password is non-empty and both entries match identically.
-    if not password or password != confirm:
-        #report the password mismatch or empty input error.
-        print("Error: Passwords do not match or are empty.")
-        #close the database connection.
-        conn.close()
-        #exit with non-zero error code 1.
-        sys.exit(1)
+    # ask for password confirmation to prevent typos
+    if pw != getpass.getpass("Confirm admin password: "):
+        print("Error: Passwords do not match.")
+        return 1  # Exit with failure code
 
-    #generate a cryptographic salt and hash the UTF-8 encoded password using bcrypt.
-    password_hash = bcrypt.hashpw(
-        password.encode("utf-8"), bcrypt.gensalt()
-    ).decode("utf-8")
+    # insert the single admin user into PostgreSQL with role='admin'
+    q(
+        "INSERT INTO users (username, password_hash, role) VALUES (%s, %s, 'admin')",
+        (username, hash_password(pw)),
+    )
+    print(f"Success: Admin user '{username}' created.")  # confirm account creation
+    return 0  # exit with success code
 
-    #attempt to insert the newly created administrator record into the users table.
-    try:
-        #use a transaction block so the INSERT commits atomically.
-        with conn:
-            #insert the username, bcrypt password hash, and hardcoded 'admin' role.
-            conn.execute(
-                "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin');",
-                (username, password_hash),
-            )
-        #confirm successful creation to the operator.
-        print(f"Success: Admin user '{username}' created.")
-    #catch any unexpected database constraint or I/O errors.
-    except Exception as exc:
-        #display the error message.
-        print(f"Error creating admin user: {exc}")
-        #exit with non-zero error code 1.
-        sys.exit(1)
-    #always close the database connection whether insertion succeeded or failed.
-    finally:
-        #release the SQLite file lock.
-        conn.close()
 
-#execute main() only when this file is run directly as a script from the command line.
 if __name__ == "__main__":
-    main()
+    # run create_admin() 
+    sys.exit(create_admin())
