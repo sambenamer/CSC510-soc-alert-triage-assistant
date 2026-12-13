@@ -1,12 +1,8 @@
-{
-    default_sni {$PUBLIC_IP}
+:80 {
+    redir https://{host}{uri} permanent
 }
 
-http://{$PUBLIC_IP} {
-    redir https://{$PUBLIC_IP}{uri} permanent
-}
-
-https://{$PUBLIC_IP} {
+:443 {
     tls internal
     reverse_proxy web:8000
 }
