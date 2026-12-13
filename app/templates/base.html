@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSC510Triage — SOC Alert &amp; Vulnerability Assistant</title>
+  <style>
+    /* Dark SOC analyst color palette and clean typography */
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
+    nav { background: #1e293b; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    nav a { color: #38bdf8; text-decoration: none; margin-right: 16px; font-weight: 600; }
+    .container { max-width: 1100px; margin: 28px auto; padding: 0 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+    input, textarea, select { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 10px; box-sizing: border-box; font-family: monospace; margin-top: 6px; margin-bottom: 14px; }
+    button { background: #0284c7; color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button.danger { background: #dc2626; padding: 6px 12px; }
+    .alert-err { background: #7f1d1d; border: 1px solid #ef4444; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+    .alert-ok { background: #14532d; border: 1px solid #22c55e; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+    /* Severity & disposition status badges */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; }
+    .badge-high, .badge-critical, .badge-escalate { background: #7f1d1d; color: #fca5a5; }
+    .badge-medium, .badge-investigate { background: #78350f; color: #fcd34d; }
+    .badge-low, .badge-benign { background: #14532d; color: #86efac; }
+    pre { background: #0f172a; padding: 12px; border-radius: 6px; white-space: pre-wrap; border: 1px solid #334155; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div>
+      <!-- Main dashboard link -->
+      <a href="/dashboard">CSC510Triage</a>
+      <!-- Show Admin Panel link ONLY if logged-in user has the 'admin' role -->
+      {% if user and user.role == 'admin' %}
+        <a href="/admin">Admin Panel</a>
+      {% endif %}
+    </div>
+    <div>
+      <!-- Show current username, role, and CSRF-protected logout form when signed in -->
+      {% if user %}
+        <span style="margin-right:14px; color:#94a3b8;">Signed in as <strong>{{ user.username }}</strong> ({{ user.role }})</span>
+        <form action="/logout" method="post" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ user.csrf }}" />
+          <button type="submit">Logout</button>
+        </form>
+      {% endif %}
+    </div>
+  </nav>
+  <div class="container">
+    <!-- Child templates inject their main content here -->
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

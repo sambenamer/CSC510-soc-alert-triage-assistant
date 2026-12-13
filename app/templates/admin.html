@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- CARD 1: Provision a New Analyst ('user') Account -->
+<div class="card">
+  <h2>Administrator Account Provisioning</h2>
+  {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+  <form method="post" action="/admin/users/create">
+    <input type="hidden" name="csrf_token" value="{{ user.csrf }}" />
+    <label>New Regular Analyst Username</label>
+    <input type="text" name="username" required />
+    <label>Temporary Password (min 10 characters)</label>
+    <input type="password" name="password" required />
+    <button type="submit">Create Analyst User</button>
+  </form>
+</div>
+
+<!-- CARD 2: List Registered Users & Revoke/Delete Non-Admin Accounts -->
+<div class="card">
+  <h3>Registered Accounts</h3>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Username</th><th>Role</th><th>Created</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td>{{ u.role }}</td>
+        <td>{{ u.created_at }}</td>
+        <td>
+          {% if u.role != 'admin' %}
+            <form method="post" action="/admin/users/{{ u.id }}/delete" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ user.csrf }}" />
+              <button type="submit" class="danger">Delete &amp; Revoke Session</button>
+            </form>
+          {% else %}
+            <span style="color:#94a3b8;">Protected</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

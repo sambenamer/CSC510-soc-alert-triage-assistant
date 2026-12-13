@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- CARD 1: Log & Scanner CSV Submission Form -->
+<div class="card">
+  <h2>SOC Alert &amp; Vulnerability Triage</h2>
+  {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+  <form method="post" action="/analyze" enctype="multipart/form-data">
+    <!-- Hidden CSRF token matching the user's PostgreSQL session -->
+    <input type="hidden" name="csrf_token" value="{{ user.csrf }}" />
+    <label>Paste Security Logs / Alerts (syslog, auth.log, firewall, CVE IDs)</label>
+    <textarea name="raw_logs" rows="6" placeholder="Jul 14 03:12:44 prod-web sshd[9182]: Failed password for invalid user admin from 185.220.101.4 port 54122 ssh2 — CVE-2024-6387">{{ draft_logs }}</textarea>
+    <label>Optional Vulnerability Scanner CSV (.csv)</label>
+    <input type="file" name="vuln_csv" accept=".csv" />
+    <button type="submit">Run Private AI Triage</button>
+  </form>
+</div>
+
+<!-- CARD 2: Structured AI Triage Result & Save Form (shown after running /analyze) -->
+{% if draft_analysis %}
+<div class="card">
+  <h3>
+    Triage Result
+    <span class="badge badge-{{ draft_analysis.severity }}">Severity: {{ draft_analysis.severity }}</span>
+    <span class="badge badge-{{ draft_analysis.disposition }}">Suggested: {{ draft_analysis.disposition }}</span>
+    <span style="font-size:0.85rem; color:#38bdf8;">({{ model_name }} | {{ latency_ms }} ms)</span>
+  </h3>
+  <p>{{ draft_analysis.summary }}</p>
+
+  <!-- Deterministic Regex IOCs (IPs tagged internal vs external, URLs, CVEs, Hashes) -->
+  {% if draft_analysis.indicators %}
+    <h4>Extracted Indicators of Compromise (Deterministic Regex)</h4>
+    <ul>
+      {% for ioc in draft_analysis.indicators %}
+        <li><code>[{{ ioc.type|upper }}] {{ ioc.value }}</code> {% if ioc.note %}<span style="color:#94a3b8;">— {{ ioc.note }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <!-- Evidence items with programmatic verbatim log quote verification -->
+  {% if draft_analysis.evidence %}
+    <h4>Evidence &amp; Quote Verification</h4>
+    <ul>
+      {% for ev in draft_analysis.evidence %}
+        <li>
+          <strong>{{ ev.claim }}</strong> — <code>"{{ ev.quote }}"</code>
+          {% if ev.verified %}<span style="color:#4ade80;">[Verified in Log]</span>{% else %}<span style="color:#f87171;">[Unverified Quote]</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <!-- Recommended remediation steps with destructive-action guardrail warnings -->
+  <h4>Recommended Next Steps</h4>
+  <ul>
+    {% for step in draft_analysis.next_steps %}
+      <li>
+        {{ step.text }}
+        {% if step.risky %}<span style="color:#f87171; font-weight:700;">[WARNING: Potentially Destructive Action]</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+
+  <hr style="border-color:#334155; margin:20px 0;" />
+  <!-- Form to save the triage record into PostgreSQL with analyst disposition & notes -->
+  <form method="post" action="/save">
+    <input type="hidden" name="csrf_token" value="{{ user.csrf }}" />
+    <input type="hidden" name="raw_logs" value="{{ draft_logs }}" />
+    <input type="hidden" name="analysis_json" value="{{ draft_analysis_json }}" />
+    <input type="hidden" name="model_name" value="{{ model_name }}" />
+    <input type="hidden" name="latency_ms" value="{{ latency_ms or 0 }}" />
+
+    <label>Report Title</label>
+    <input type="text" name="title" placeholder="e.g., SSH Brute Force + CVE-2024-6387" required />
+
+    <label>Analyst Final Disposition</label>
+    <select name="disposition" required>
+      <option value="investigate" {% if draft_analysis.disposition == 'investigate' %}selected{% endif %}>Investigate</option>
+      <option value="escalate" {% if draft_analysis.disposition == 'escalate' %}selected{% endif %}>Escalate</option>
+      <option value="benign" {% if draft_analysis.disposition == 'benign' %}selected{% endif %}>Benign</option>
+    </select>
+
+    <label>Analyst Notes</label>
+    <textarea name="analyst_notes" rows="3" placeholder="Optional escalation ticket ID or context..."></textarea>
+
+    <button type="submit">Save Triage Record</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- CARD 3: Analyst's Personal Saved Triage History -->
+<div class="card">
+  <h3>My Saved Triage Reports ({{ reports|length }})</h3>
+  {% if reports %}
+    {% for r in reports %}
+      <details style="margin-bottom:12px; border-bottom:1px solid #334155; padding-bottom:10px;">
+        <summary style="cursor:pointer; font-weight:600;">
+          <span class="badge badge-{{ r.disposition }}">{{ r.disposition }}</span>
+          {{ r.title }}
+          <span style="color:#94a3b8; font-weight:normal;">— {{ r.created_at }} ({{ r.model }}, {{ r.latency_ms }} ms)</span>
+        </summary>
+        <p style="margin-top:10px;"><strong>Summary:</strong> {{ r.analysis.summary }}</p>
+        {% if r.analyst_notes %}<p><strong>Analyst Notes:</strong> {{ r.analyst_notes }}</p>{% endif %}
+        <pre>{{ r.alert_text }}</pre>
+      </details>
+    {% endfor %}
+  {% else %}
+    <p style="color:#94a3b8;">No saved reports yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
