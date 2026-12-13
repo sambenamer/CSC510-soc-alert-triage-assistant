@@ -1,8 +1,17 @@
+{
+    on_demand_tls {
+        interval 2m
+        burst 5
+    }
+}
+
 :80 {
     redir https://{host}{uri} permanent
 }
 
 :443 {
-    tls internal
+    tls internal {
+        on_demand
+    }
     reverse_proxy web:8000
 }
