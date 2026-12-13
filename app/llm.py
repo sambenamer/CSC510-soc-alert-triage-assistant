@@ -5,7 +5,7 @@ import re # regex helpers for JSON extraction, whitespace normalization, and saf
 import time # high-resolution timer (perf_counter) to measure vLLM latency in milliseconds
 import httpx # async HTTP client to send chat completion requests to the internal vLLM container
 
-log = logging.getLogger("llm")  # dedicated logger for inference telemetry
+log = logging.getLogger("llm") # dedicated logger for inference telemetry
 
 # allowed categorical values; invalid model outputs safely fall back to defaults
 SEVERITIES = {"low", "medium", "high", "critical"}
@@ -23,6 +23,7 @@ Use only facts in the alert and threat-intel context. Return ONLY a valid JSON o
 {{"summary": "two plain sentences on what happened and vulnerability impact",
  "severity": "low" or "medium" or "high" or "critical",
  "disposition": "benign" or "investigate" or "escalate",
+ "mitre_attack": "TXXXX - Technique Name (e.g., T1110 - Brute Force or T1190 - Exploit Public-Facing Application)",
  "evidence": [{{"claim": "short factual claim", "quote": "exact substring copied from the alert or intel"}}],
  "next_steps": ["short non-destructive containment/investigation steps"]}}
 Give 2-5 evidence items and 2-5 next steps. Never advise wiping, deleting, or shutting down systems.
@@ -70,10 +71,12 @@ def parse_llm_json(raw: str, source_corpus: str) -> dict | None:
 
     sev = str(data.get("severity", "medium")).lower()
     disp = str(data.get("disposition", "investigate")).lower()
+    mitre = str(data.get("mitre_attack", "")).strip() or "Unmapped / Requires Analyst Review"
     return {
         "summary": str(data["summary"]),
         "severity": sev if sev in SEVERITIES else "medium",
         "disposition": disp if disp in DISPOSITIONS else "investigate",
+        "mitre_attack": mitre,
         "evidence": evidence,
         "next_steps": steps,
     }
@@ -124,6 +127,7 @@ async def analyze_alert(raw_logs: str, enrichment_block: str, iocs: list[dict[st
             "summary": raw_reply.strip()[:800],
             "severity": "medium",
             "disposition": "investigate",
+            "mitre_attack": "Unmapped / Requires Analyst Review",
             "evidence": [],
             "next_steps": [{"text": "Review raw model output and verify IOCs manually.", "risky": False}],
         }

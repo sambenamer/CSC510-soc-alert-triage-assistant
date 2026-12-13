@@ -24,6 +24,7 @@
     <span class="badge badge-{{ draft_analysis.disposition }}">Suggested: {{ draft_analysis.disposition }}</span>
     <span style="font-size:0.85rem; color:#38bdf8;">({{ model_name }} | {{ latency_ms }} ms)</span>
   </h3>
+  <p><strong>MITRE ATT&amp;CK Technique:</strong> <code>{{ draft_analysis.mitre_attack }}</code></p>
   <p>{{ draft_analysis.summary }}</p>
 
   <!-- Deterministic Regex IOCs (IPs tagged internal vs external, URLs, CVEs, Hashes) -->
@@ -98,7 +99,8 @@
           {{ r.title }}
           <span style="color:#94a3b8; font-weight:normal;">— {{ r.created_at }} ({{ r.model }}, {{ r.latency_ms }} ms)</span>
         </summary>
-        <p style="margin-top:10px;"><strong>Summary:</strong> {{ r.analysis.summary }}</p>
+        <p style="margin-top:10px;"><strong>MITRE ATT&amp;CK:</strong> <code>{{ r.analysis.mitre_attack or 'N/A' }}</code></p>
+        <p><strong>Summary:</strong> {{ r.analysis.summary }}</p>
         {% if r.analyst_notes %}<p><strong>Analyst Notes:</strong> {{ r.analyst_notes }}</p>{% endif %}
         <pre>{{ r.alert_text }}</pre>
       </details>
