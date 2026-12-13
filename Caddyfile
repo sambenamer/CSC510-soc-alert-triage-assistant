@@ -1,0 +1,3 @@
+98.88.22.242.sslip.io {
+    reverse_proxy web:8000
+}

@@ -65,22 +65,37 @@ services:
     container_name: csc510_web
     # automatically restart the web server unless stopped
     restart: unless-stopped
-    # map host port 8000 to container port 8000 so browsers can connect
-    ports:
-      - "8000:8000"
-    # inject database URL (pointing to host 'db') and vLLM URL (pointing to host 'vllm')
+    expose:
+      - "8000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-soc_admin}:${POSTGRES_PASSWORD:-changeme_strong_pg_pass}@db:5432/${POSTGRES_DB:-csc510triage}
-      VLLM_BASE_URL: http://vllm:8001/v1
-      VLLM_MODEL: ${VLLM_MODEL:-Qwen/Qwen3-0.6B}
-      VLLM_API_KEY: ${VLLM_API_KEY:-internal-vllm-key}
-      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      VLLM_BASE_URL: http://vllm:8000/v1
+      VLLM_MODEL: ${VLLM_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+      COOKIE_SECURE: "1
     # wait until PostgreSQL passes its healthcheck before starting FastAPI
     depends_on:
       db:
         condition: service_healthy
 
-# named volumes managed by Docker so database records and model weights persist
+  # =====================================================================
+  # SERVER 4: Caddy Automatic HTTPS / TLS Reverse Proxy (Public 80/443)
+  # =====================================================================
+  caddy:
+    image: caddy:2-alpine
+    container_name: csc510_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
 volumes:
   pg_data:
   hf_cache:
+  caddy_data:
+  caddy_config:
