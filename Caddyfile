@@ -1,3 +1,7 @@
+{
+    default_sni 3.89.118.236
+}
+
 http://3.89.118.236 {
     redir https://3.89.118.236{uri} permanent
 }
