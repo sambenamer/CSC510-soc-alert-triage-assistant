@@ -89,7 +89,7 @@ async def analyze_alert(raw_logs: str, enrichment_block: str, iocs: list[dict[st
 
     # read private vLLM connection settings from Docker environment variables
     model = os.environ.get("VLLM_MODEL", "Qwen/Qwen3-0.6B")
-    base_url = os.environ.get("VLLM_BASE_URL", "http://vllm:8001/v1")
+    base_url = os.environ.get("VLLM_BASE_URL", "http://vllm:8000/v1")
     api_key = os.environ.get("VLLM_API_KEY", "internal-vllm-key")
 
     # build OpenAI-compatible chat completion request body
