@@ -3,21 +3,15 @@ services:
   # SERVER 1: PostgreSQL Relational Database (Internal)
   # ====================================================
   db:
-    # official lightweight PostgreSQL 
     image: postgres:16-alpine
-    # fixed container name for easy CLI commands (e.g., docker logs csc510_db)
     container_name: csc510_db
-    # automatically restart the database unless explicitly stopped
     restart: unless-stopped
-    # pass credentials from .env to initialize the database on first startup
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-soc_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_strong_pg_pass}
       POSTGRES_DB: ${POSTGRES_DB:-csc510triage}
-    # persist database files in a named Docker volume so data survives restarts
     volumes:
       - pg_data:/var/lib/postgresql/data
-    # healthcheck tells Docker when Postgres is truly ready to accept connections
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-soc_admin} -d ${POSTGRES_DB:-csc510triage}"]
       interval: 5s
@@ -25,45 +19,34 @@ services:
       retries: 10
 
   # ===================================================
-  # SERVER 2: Private vLLM Inference Engine (Internal)
+  # SERVER 2: Private vLLM Inference Engine (Internal CPU)
   # ===================================================
   vllm:
-    # official OpenAI-compatible vLLM server image
-    image: vllm/vllm-openai:latest
-    # fixed container name for monitoring inference logs
-    container_name: csc510_vllm
-    # automatically restart if the inference engine exits unexpectedly
+    image: public.ecr.aws/q9t5s3a7/vllm-cpu-release-repo:latest
+    container_name: soc-vllm
     restart: unless-stopped
-    # no 'ports:' port 8001 is NEVER exposed to the public internet
-    command: >
-      --model ${VLLM_MODEL:-Qwen/Qwen3-0.6B}
-      --host 0.0.0.0
-      --port 8001
-      --max-model-len 2048
-      --api-key ${VLLM_API_KEY:-internal-vllm-key}
-    # cache downloaded Hugging Face model weights in a persistent volume
+    shm_size: "4g"
     environment:
-      HF_HOME: /root/.cache/huggingface
+      - VLLM_CPU_KVCACHE_SPACE=2
+      - VLLM_CPU_OMP_THREADS_BIND=auto
+      - HF_HOME=/root/.cache/huggingface
+    command: >
+      --model ${VLLM_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+      --dtype bfloat16
+      --host 0.0.0.0
+      --port 8000
+      --max-model-len 4096
     volumes:
       - hf_cache:/root/.cache/huggingface
-    # uncomment the following when running on an AWS GPU instance (e.g., g4dn.xlarge):
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: 1
-    #           capabilities: [gpu]
+    expose:
+      - "8000"
 
   # =====================================================================
-  # SERVER 3: FastAPI Web Application & SOC Dashboard (Public Port 8000)
+  # SERVER 3: FastAPI Web Application & SOC Dashboard (Internal to Caddy)
   # =====================================================================
   web:
-    # build the image from the Dockerfile in the current directory
     build: .
-    # fixed container name for running one-time admin CLI setup
     container_name: csc510_web
-    # automatically restart the web server unless stopped
     restart: unless-stopped
     expose:
       - "8000"
@@ -71,8 +54,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-soc_admin}:${POSTGRES_PASSWORD:-changeme_strong_pg_pass}@db:5432/${POSTGRES_DB:-csc510triage}
       VLLM_BASE_URL: http://vllm:8000/v1
       VLLM_MODEL: ${VLLM_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
-      COOKIE_SECURE: "1
-    # wait until PostgreSQL passes its healthcheck before starting FastAPI
+      COOKIE_SECURE: "1"
     depends_on:
       db:
         condition: service_healthy
