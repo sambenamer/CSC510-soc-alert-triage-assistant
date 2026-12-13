@@ -1,3 +1,4 @@
-98.88.22.242.sslip.io {
+98.88.22.242 {
+    tls internal
     reverse_proxy web:8000
 }
