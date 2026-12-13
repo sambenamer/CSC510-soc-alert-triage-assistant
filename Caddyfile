@@ -1,17 +1,8 @@
-{
-    on_demand_tls {
-        interval 2m
-        burst 5
-    }
+http://3.89.118.236 {
+    redir https://3.89.118.236{uri} permanent
 }
 
-:80 {
-    redir https://{host}{uri} permanent
-}
-
-:443 {
-    tls internal {
-        on_demand
-    }
+https://3.89.118.236 {
+    tls internal
     reverse_proxy web:8000
 }
