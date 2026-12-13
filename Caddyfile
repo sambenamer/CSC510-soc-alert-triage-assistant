@@ -1,3 +1,7 @@
+{
+    default_sni 98.88.22.242
+}
+
 98.88.22.242 {
     tls internal
     reverse_proxy web:8000
