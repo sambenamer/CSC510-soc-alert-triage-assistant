@@ -101,11 +101,21 @@ Dec 13 07:12:33 WIN-FINANCE-04 Sysmon[1]: Process Create: Image=C:\Windows\Syste
 
 ## Scalability & Bottleneck Analysis
 
-If usage scales 20x (from ~2 concurrent analysts to **40 concurrent analysts** submitting simultaneous triage requests):
-
 1. **Primary Bottleneck — CPU-Bound vLLM Inference (`soc-vllm`):**
    * On a CPU-only `t3.xlarge` (4 vCPUs, 16 GB RAM), `Qwen/Qwen2.5-1.5B-Instruct` processes sequential/small-batch token generation at ~10–20 tokens/sec. Under 40 concurrent requests, queue wait times and KV-cache memory pressure spike sharply, pushing end-to-end latency from a few seconds to over a minute and risking HTTP gateway timeouts.
+  
    * **Mitigation:** Migrate the inference node to a GPU-backed instance (e.g., AWS `g5.xlarge` with NVIDIA A10G) to leverage vLLM's PagedAttention and continuous batching, and place an asynchronous task queue (Redis + background workers) in front of inference so the web tier does not block worker threads.
 2. **Secondary Bottleneck — FastAPI Uvicorn Worker Concurrency & Database Connection Pooling:**
    * A single Uvicorn worker handling synchronous CISA KEV CSV parsing alongside outbound LLM calls will saturate under 40 simultaneous uploads.
+   
    * **Mitigation:** Run multiple Uvicorn workers (`--workers 4`), cache the parsed CISA KEV dictionary in memory at startup instead of re-reading CSVs per request, and configure SQLAlchemy connection pooling (`pool_size=20, max_overflow=20`) against PostgreSQL.
+
+   ## AI Usage & Attribution
+
+All core application design, FastAPI backend logic, database schema/RBAC implementation, CISA KEV enrichment pipeline, prompt engineering, AWS EC2 deployment configuration, and end-to-end verification were authored, tested, and validated by me.
+
+In accordance with course academic integrity guidelines, AI tools were used strictly as a development and infrastructure troubleshooting assistant during this project:
+* **Assistant Used:** Google Gemini/ Claude
+* **Scope of Assistance:**
+  * **Infrastructure & Networking Troubleshooting:** Diagnosing Caddy 2 reverse-proxy TLS handshake behavior and verifying internal Docker bridge networking between FastAPI, PostgreSQL, and vLLM.
+  * **Documentation
